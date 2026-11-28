@@ -5,8 +5,8 @@ EXPOSE 3000
 EXPOSE 5000
 EXPOSE 50000
 
-COPY target .
+COPY . .
 
 RUN  mvn package -ntp -Dmaven.test.skip
 
-ENTRYPOINT ["java","-jar","target/spotme-api-gateway-svc-0.0.1-SNAPSHOT.jar"]
+ENTRYPOINT ["java","-jar","target/spotme-api-gateway-0.0.1-SNAPSHOT.jar"]

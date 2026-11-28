@@ -3,6 +3,7 @@ def registry = "containerregistry.spot-me-app.com/spotme/" as String
 def localRegistry = "http://192.168.1.227:8082/" as String
 def localRegistryUrl = "http://192.168.1.227:8082" as String
 def registryUrl = "https://containerregistry.spot-me-app.com" as String
+def registryBase = "containerregistry.spot-me-app.com" as String
 def appName = "spotme-api-gateway-svc" as String
 s_branch = s_branch.replaceAll("/","_")
 
@@ -53,28 +54,38 @@ pipeline{
                     dir("./"){
                         try{
                             docker.withRegistry(registryUrl,'spotme-containerregistry') {
-                                // sh "docker system prune -a -f"
+                                                              
+                                def smweb_l = docker.build("spotme/${appName}:${s_branch}","./")
 
-                                def smweb = docker.build("spotme/${appName}:${s_branch}","./")
-                                //"docker push ${registry}${appName}:${s_branch}"
-
+                                def remoteImage = "${registryBase}/spotme/${appName}:${s_branch}"
+                                
                                 // or docker.build, etc.
-                                sh "echo IMAGE_NAME=${smweb.imageName()} >> pipeline.properties"
-                                sh "echo IMAGE_NAME=${smweb.imageName()} >> imageRef.properties"
-                                smweb.push()
-                                // echo DOCKER_IMAGE_NAME='''+image_name+''' > pipeline.properties
-
+                                sh "echo LOCAL_IMAGE_NAME=${smweb_l.imageName()} >> pipeline.properties"
+                                sh "echo LOCAL_IMAGE_NAME=${smweb_l.imageName()} >> imageRef.properties"
+                                sh "echo IMAGE_NAME=${remoteImage} >> pipeline.properties"
+                                sh "echo IMAGE_NAME=${remoteImage} >> imageRef.properties"
+                                smweb_l.push()
+                                
                             }
                         }catch(e){
                             echo 'Tunnel URL did not work for image push, trying to push via intranet'
                             docker.withRegistry(localRegistryUrl,'spotme-containerregistry') {
 
+                                def smweb = docker.build("spotme/${appName}:${s_branch}","./")
+                                //"docker push ${registry}${appName}:${s_branch}"
+
                                 def smweb_l = docker.build("spotme/${appName}:${s_branch}","./")
 
                                 // or docker.build, etc.
+                                def remoteImage = "${registryBase}/spotme/${appName}:${s_branch}"
+
                                 smweb_l.push()
+
                                 sh "echo LOCAL_IMAGE_NAME=${smweb_l.imageName()} >> pipeline.properties"
                                 sh "echo LOCAL_IMAGE_NAME=${smweb_l.imageName()} >> imageRef.properties"
+                                sh "echo IMAGE_NAME=${remoteImage} >> pipeline.properties"
+                                sh "echo IMAGE_NAME=${remoteImage} >> imageRef.properties"
+                                smweb_l.push()
                             }
                         }
                     }
@@ -85,12 +96,13 @@ pipeline{
         stage('SonarQube Analysis') {
             steps {
                 script {
-                    dir("spotme-rest/"){
+                    dir("./"){
                         def mvn = tool 'maven';
                         try{
                             withSonarQubeEnv() {
-                                sh "${mvn}/bin/mvn clean verify sonar:sonar -Dsonar.projectKey=spotme -Dsonar.projectName='spotme'"
-                            }}catch (e){
+                            sh "./mvnw clean verify sonar:sonar -Dsonar.projectKey='${appName}' -Dsonar.projectName='${appName}' -Dsonar.branch.name=${env.BRANCH_NAME}"                            
+                             }
+                            }catch (e){
                             println "Sonar Analysis could not operate"
                         }
                     }
