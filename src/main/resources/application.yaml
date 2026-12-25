@@ -89,6 +89,13 @@ spring:
             - Path=/info**
           filters:
             - RewritePath=/info(?<segment>.*), /api/v1/info$\{segment} #/api/v1/movies/$\{segment}
+
+        - id: ui-svc-route
+          uri: ${UI_SVC_URL:http://localhost:5173}
+          order: 10000
+          predicates:
+            # Keep the gateway's Swagger UI resources accessible.
+            - Path=/, /{segment:^(?!swagger-ui$|webjars$).+}/**
 springdoc:
   api-docs:
     enabled: true
